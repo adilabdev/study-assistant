@@ -19,3 +19,11 @@ def test_splits_questions_and_options():
     assert first.options == ["one", "two", "three", "four", "five"]
     assert second.number == 2
     assert second.options == ["red", "blue"]
+    
+
+
+def test_question_without_space_after_number():
+    first, second = parse_questions("9. Nine?\n A) x\n B) y\n10.Ten?\n A) x\n B) y\n")
+
+    assert second.number == 10
+    assert first.options == ["x", "y"]

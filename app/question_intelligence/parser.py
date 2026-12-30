@@ -6,7 +6,7 @@ from app.document_intelligence.reader import read_pages
 from app.schemas import ExistingQuestion
 
 PAGE_NUMBER = re.compile(r"^\s*\d+\s*$", re.MULTILINE)
-QUESTION_START = re.compile(r"^\s*(\d+)\.\s+", re.MULTILINE)
+QUESTION_START = re.compile(r"^\s*(\d+)\.(?!\d)\s*", re.MULTILINE)
 OPTION_MARK = re.compile(r"(?<!\S)[A-E]\)")
 
 
