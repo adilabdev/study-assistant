@@ -25,3 +25,10 @@ def test_keeps_answer_taken_from_the_sentence():
 def test_rejects_answer_not_in_the_sentence():
     with pytest.raises(ValueError):
         make_open_question(FACT, 1, model=reply("Which country ranked first?", "Norway"))
+        
+
+
+
+def test_rejects_empty_answer():
+    with pytest.raises(ValueError, match="no answer"):
+        make_open_question(FACT, 1, model=reply("Which country ranked first?", ""))
