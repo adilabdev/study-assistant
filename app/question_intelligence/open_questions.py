@@ -15,11 +15,24 @@ SENTENCE:
 {fact}
 
 Write one short study question that this sentence answers.
-The answer must be at most 8 words copied word for word from the sentence.
-The question must be clear without seeing the sentence and must not contain the answer.
+
+Rules for the question:
+- Ask for one specific term, number, cause or result. Never ask a yes/no question.
+- It must be clear to someone who sees only the question. Name the subject; never write "this", "these" or "such".
+- Keep the years, groups and conditions that the sentence gives.
+- It must not contain the answer.
+
+Rules for the answer:
+- Copy it word for word from the sentence, at most 8 words.
+- Give only the missing information, not the rest of the sentence.
+
+If the sentence is a title or a literature reference, or has nothing worth asking,
+reply {{"question": "", "answer": ""}}.
+
 Write the question in {language}.
 Reply with JSON only: {{"question": "...", "answer": "..."}}
 """
+
 MAX_ANSWER_WORDS = 12
 
 
