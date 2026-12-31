@@ -13,6 +13,7 @@
   <input type="text" name="language" placeholder="Language (e.g. Turkish)">
   <button id="start">Generate</button>
 </form>
+<p id="history"></p>
 <p id="status"></p>
 <button id="download" hidden>Download</button>
 <div id="list"></div>
@@ -24,7 +25,8 @@ const list = document.getElementById("list");
 const download = document.getElementById("download");
 const start = document.getElementById("start");
 let questions = [];
-let shown = 0;
+let shown = new Set();
+let currentId = null;
 
 function addCard(question) {
   const card = document.createElement("div");
@@ -41,7 +43,9 @@ function addCard(question) {
   answer.append(summary, body, source);
   const remove = document.createElement("button");
   remove.textContent = "Delete";
-  remove.onclick = () => {
+  remove.onclick = async () => {
+    const response = await fetch("/questions/" + question.id, { method: "DELETE" });
+    if (!response.ok) return;
     questions = questions.filter(item => item !== question);
     card.remove();
   };
@@ -49,44 +53,65 @@ function addCard(question) {
   list.append(card);
 }
 
+function openJob(id) {
+  currentId = id;
+  location.hash = id;
+  questions = [];
+  shown = new Set();
+  list.replaceChildren();
+  download.hidden = true;
+  poll(id);
+}
+
 async function poll(id) {
+  if (id !== currentId) return;
   const response = await fetch("/jobs/" + id);
   if (!response.ok) {
-    statusLine.textContent = "Job lost (was the server restarted?)";
-    start.disabled = false;
+    statusLine.textContent = "Job not found";
     return;
   }
   const job = await response.json();
-  for (const question of job.questions.slice(shown)) {
+  if (id !== currentId) return;
+  for (const question of job.questions) {
+    if (shown.has(question.id)) continue;
+    shown.add(question.id);
     questions.push(question);
     addCard(question);
   }
-  shown = job.questions.length;
-  statusLine.textContent = job.status + " - page " + job.page + "/" + job.total +
-    " " + job.warnings.join("; ");
+  statusLine.textContent = `${job.filename}: ${job.status} - page ${job.page}/${job.total}, ` +
+    `${questions.length} questions`;
+  download.hidden = questions.length === 0;
   if (job.status === "running") {
     setTimeout(() => poll(id), 3000);
   } else {
-    start.disabled = false;
-    download.hidden = false;
+    loadHistory();
+  }
+}
+
+async function loadHistory() {
+  const jobs = await (await fetch("/jobs")).json();
+  const history = document.getElementById("history");
+  history.replaceChildren();
+  for (const job of jobs) {
+    const button = document.createElement("button");
+    button.textContent = `${job.filename} (${job.status})`;
+    button.onclick = () => openJob(job.id);
+    history.append(button);
   }
 }
 
 form.onsubmit = async event => {
   event.preventDefault();
-  questions = [];
-  shown = 0;
-  list.replaceChildren();
-  download.hidden = true;
   start.disabled = true;
   const response = await fetch("/jobs", { method: "POST", body: new FormData(form) });
   const result = await response.json();
+  start.disabled = false;
   if (!response.ok) {
     statusLine.textContent = result.detail;
-    start.disabled = false;
     return;
   }
-  poll(result.id);
+  openJob(result.id);
+  loadHistory();
 };
 
 download.onclick = () => {
@@ -97,4 +122,7 @@ download.onclick = () => {
   link.download = "questions.md";
   link.click();
 };
+
+loadHistory();
+if (location.hash) openJob(location.hash.slice(1));
 </script>
