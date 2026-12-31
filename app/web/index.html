@@ -49,7 +49,16 @@ function addCard(question) {
     questions = questions.filter(item => item !== question);
     card.remove();
   };
-  card.append(title, answer, remove);
+  
+  const pageView = document.createElement("details");
+  const pageLabel = document.createElement("summary");
+  pageLabel.textContent = "Show page " + question.page;
+  const image = document.createElement("img");
+  image.loading = "lazy";
+  image.style.maxWidth = "100%";
+  image.src = `/jobs/${question.job_id}/pages/${question.page}`;
+  pageView.append(pageLabel, image);
+  card.append(title, answer, pageView, remove);
   list.append(card);
 }
 

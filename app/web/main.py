@@ -3,8 +3,9 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import pymupdf
 from fastapi import FastAPI, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from app import database
 from app.cli import MIN_PAGE_LENGTH
@@ -85,3 +86,15 @@ def get_job(job_id: str) -> dict:
 def delete_question(question_id: int) -> dict:
     database.delete_question(question_id)
     return {"deleted": question_id}
+
+
+
+@app.get("/jobs/{job_id}/pages/{page_number}")
+def get_page_image(job_id: str, page_number: int) -> Response:
+    if database.get_job(job_id) is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    with pymupdf.open(UPLOAD_DIR / f"{job_id}.pdf") as document:
+        if not 1 <= page_number <= len(document):
+            raise HTTPException(status_code=404, detail="Page not found")
+        image = document[page_number - 1].get_pixmap(dpi=100).tobytes("png")
+    return Response(content=image, media_type="image/png")
