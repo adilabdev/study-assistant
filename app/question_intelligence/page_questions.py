@@ -42,6 +42,8 @@ def parse_reply(reply: str) -> list[dict]:
         line = line.strip().replace("**", "")
         if "Q:" in line[:8]:
             items.append({"question": line.split("Q:", 1)[1].strip(), "answer": []})
+        elif line.endswith("?") and not line.startswith(("-", "*", "•")):
+            items.append({"question": ITEM_MARK.sub("", line), "answer": []})
         elif items:
             item = ITEM_MARK.sub("", line).strip()
             if item:
