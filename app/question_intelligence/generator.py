@@ -22,9 +22,13 @@ Write every question and option in {language}.
 Do not translate the evidence.
 Wrong options must be believable and similar in form to the correct one.
 
+All options must be the same kind of thing. Do not use opposites or absurd options.
+Never ask which option is NOT something.
+The question must be clear without seeing the text.
 """
 OPTION_PREFIX = re.compile(r"^[A-E]\)\s*")
 MIN_EVIDENCE_LENGTH = 20
+NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 SAME_LANGUAGE = "the same language as the text"
 
@@ -39,6 +43,14 @@ def normalize(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def check_answer(answer: str, options: list[str], evidence: str) -> None:
+    evidence_numbers = NUMBER.findall(evidence)
+    if any(number not in evidence_numbers for number in NUMBER.findall(answer)):
+        raise ValueError("answer number is not in the evidence")
+    for option in options:
+        if option != answer and not NUMBER.search(option) and normalize(option) in normalize(evidence):
+            raise ValueError("another option is also in the evidence")
+        
 def to_question(item: dict, page_text: str, page_number: int) -> Question:
     options = [OPTION_PREFIX.sub("", option.strip()) for option in item["options"]]
     answer = OPTION_PREFIX.sub("", item["answer"].strip())
@@ -49,6 +61,7 @@ def to_question(item: dict, page_text: str, page_number: int) -> Question:
         raise ValueError("needs 5 different options")
     if len(evidence) < MIN_EVIDENCE_LENGTH or normalize(evidence) not in normalize(page_text):
         raise ValueError("evidence is not in the page")
+    check_answer(answer, options, evidence)
     return Question(item["question"], answer, page_number, evidence, options)
 
 
