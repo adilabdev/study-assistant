@@ -1,7 +1,7 @@
 import pytest
 
 from app.content_intelligence.facts import extract_facts
-from app.question_intelligence.open_questions import make_open_question
+from app.question_intelligence.open_questions import generate_open_questions, make_open_question
 
 FACT = "The highest life expectancy was 82,4 years in Switzerland."
 
@@ -32,3 +32,15 @@ def test_rejects_answer_not_in_the_sentence():
 def test_rejects_empty_answer():
     with pytest.raises(ValueError, match="no answer"):
         make_open_question(FACT, 1, model=reply("Which country ranked first?", ""))
+        
+        
+
+
+def test_skips_heading_questions():
+    text = "Why is this heading long enough to be kept here? " + FACT
+    model = reply("Which country ranked first?", "Switzerland")
+
+    accepted, rejected = generate_open_questions(text, 1, model=model)
+
+    assert len(accepted) == 1
+    assert rejected == []

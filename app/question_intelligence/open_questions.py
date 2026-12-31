@@ -39,17 +39,29 @@ def make_open_question(fact: str, page_number: int, model=generate, language: st
     return Question(text, answer, page_number, fact)
 
 
-if __name__ == "__main__":
-    pdf_path, page_number = Path(sys.argv[1]), int(sys.argv[2])
-    language = sys.argv[3] if len(sys.argv) > 3 else SAME_LANGUAGE
-    facts = extract_facts(read_pages(pdf_path)[page_number - 1])
-    print(f"{len(facts)} facts found")
-    for index, fact in enumerate(facts[:4]):
+def generate_open_questions(page_text: str, page_number: int, model=generate,
+                            language: str = SAME_LANGUAGE, limit: int = 3):
+    facts = extract_facts(page_text)
+    accepted, rejected = [], []
+    for index, fact in enumerate(facts):
+        if len(accepted) + len(rejected) == limit:
+            break
         if fact.endswith("?"):
             continue
         context = facts[index - 1] if index > 0 else ""
         try:
-            question = make_open_question(fact, page_number, language=language, context=context)
-            print(f"\nQ: {question.text}\nA: {question.answer}\nfrom: {fact}")
+            accepted.append(make_open_question(fact, page_number, model, language, context))
         except (KeyError, ValueError) as error:
-            print(f"\nrejected ({error})\nfrom: {fact}")
+            rejected.append(f"{error} | from: {fact}")
+    return accepted, rejected
+
+
+if __name__ == "__main__":
+    pdf_path, page_number = Path(sys.argv[1]), int(sys.argv[2])
+    language = sys.argv[3] if len(sys.argv) > 3 else SAME_LANGUAGE
+    page_text = read_pages(pdf_path)[page_number - 1]
+    accepted, rejected = generate_open_questions(page_text, page_number, language=language)
+    for question in accepted:
+        print(f"\nQ: {question.text}\nA: {question.answer}\nfrom: {question.evidence}")
+    for reason in rejected:
+        print(f"\nrejected: {reason}")
