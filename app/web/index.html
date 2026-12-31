@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Study Assistant</title>
+<style>
+  body { font-family: sans-serif; max-width: 760px; margin: 30px auto; padding: 0 16px; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin: 12px 0; }
+  small { color: #666; }
+</style>
+
+<h1>Study Assistant</h1>
+<form id="form">
+  <input type="file" name="file" accept=".pdf" required>
+  <input type="text" name="language" placeholder="Language (e.g. Turkish)">
+  <button id="start">Generate</button>
+</form>
+<p id="status"></p>
+<button id="download" hidden>Download</button>
+<div id="list"></div>
+
+<script>
+const form = document.getElementById("form");
+const statusLine = document.getElementById("status");
+const list = document.getElementById("list");
+const download = document.getElementById("download");
+const start = document.getElementById("start");
+let questions = [];
+let shown = 0;
+
+function addCard(question) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const title = document.createElement("b");
+  title.textContent = question.text;
+  const answer = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Answer";
+  const body = document.createElement("p");
+  body.textContent = question.answer;
+  const source = document.createElement("small");
+  source.textContent = "p. " + question.page + ": " + question.evidence;
+  answer.append(summary, body, source);
+  const remove = document.createElement("button");
+  remove.textContent = "Delete";
+  remove.onclick = () => {
+    questions = questions.filter(item => item !== question);
+    card.remove();
+  };
+  card.append(title, answer, remove);
+  list.append(card);
+}
+
+async function poll(id) {
+  const response = await fetch("/jobs/" + id);
+  if (!response.ok) {
+    statusLine.textContent = "Job lost (was the server restarted?)";
+    start.disabled = false;
+    return;
+  }
+  const job = await response.json();
+  for (const question of job.questions.slice(shown)) {
+    questions.push(question);
+    addCard(question);
+  }
+  shown = job.questions.length;
+  statusLine.textContent = job.status + " - page " + job.page + "/" + job.total +
+    " " + job.warnings.join("; ");
+  if (job.status === "running") {
+    setTimeout(() => poll(id), 3000);
+  } else {
+    start.disabled = false;
+    download.hidden = false;
+  }
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  questions = [];
+  shown = 0;
+  list.replaceChildren();
+  download.hidden = true;
+  start.disabled = true;
+  const response = await fetch("/jobs", { method: "POST", body: new FormData(form) });
+  const result = await response.json();
+  if (!response.ok) {
+    statusLine.textContent = result.detail;
+    start.disabled = false;
+    return;
+  }
+  poll(result.id);
+};
+
+download.onclick = () => {
+  const text = questions.map((q, i) =>
+    `## ${i + 1}. ${q.text}\n\n**A:** ${q.answer}\n\n*p. ${q.page}:* ${q.evidence}\n`).join("\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+  link.download = "questions.md";
+  link.click();
+};
+</script>

@@ -32,7 +32,6 @@ reply {{"question": "", "answer": ""}}.
 Write the question in {language}.
 Reply with JSON only: {{"question": "...", "answer": "..."}}
 """
-
 MAX_ANSWER_WORDS = 12
 
 
@@ -53,11 +52,11 @@ def make_open_question(fact: str, page_number: int, model=generate, language: st
 
 
 def generate_open_questions(page_text: str, page_number: int, model=generate,
-                            language: str = SAME_LANGUAGE, limit: int = 3):
+                            language: str = SAME_LANGUAGE, limit: int = 10):
     facts = extract_facts(page_text)
     accepted, rejected = [], []
     for index, fact in enumerate(facts):
-        if len(accepted) + len(rejected) == limit:
+        if len(accepted) == limit:
             break
         if fact.endswith("?"):
             continue
