@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from app.ai_engine.provider import generate
-from app.document_intelligence.reader import read_pages
+from app.document_intelligence.tables import read_pages_with_tables
 from app.question_intelligence.generator import SAME_LANGUAGE
 from app.schemas import Question
 
@@ -18,6 +18,8 @@ Rules:
 - A student who has not seen the page must understand what is asked. Use the page title to name the topic. Never write "this" or "these".
 - Ask in natural, clear wording. Do not just turn a sentence into a question.
 - If the page has a list (criteria, steps, reasons, advantages, types), ask ONE question for the whole list and give every item.
+- If the page shows code, name the function in every question. Ask what it does or its running time, never about a single line.
+- TABLE sections show a table row by row. Ask questions that compare rows or columns, and name what is compared.
 - No yes/no questions. Ignore author names, page numbers, menus and tables of contents.
 - Copy each answer item word for word from the page.
 - At most {limit} questions. If there is nothing worth asking, reply NONE.
@@ -88,7 +90,7 @@ def generate_page_questions(page_text: str, page_number: int, model=generate,
 if __name__ == "__main__":
     pdf_path, page_number = Path(sys.argv[1]), int(sys.argv[2])
     language = sys.argv[3] if len(sys.argv) > 3 else SAME_LANGUAGE
-    page_text = read_pages(pdf_path)[page_number - 1]
+    page_text = read_pages_with_tables(pdf_path)[page_number - 1]
     accepted, rejected = generate_page_questions(page_text, page_number, language=language)
     for question in accepted:
         print(f"\nQ: {question.text}\nA: {question.answer}")

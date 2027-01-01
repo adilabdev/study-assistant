@@ -9,9 +9,10 @@ from fastapi.responses import FileResponse, Response
 
 from app import database
 from app.cli import MIN_PAGE_LENGTH
-from app.document_intelligence.reader import read_pages
+from app.document_intelligence.tables import read_pages_with_tables
 from app.question_intelligence.generator import SAME_LANGUAGE
-from app.question_intelligence.page_questions import generate_page_questions
+from app.question_intelligence.page_questions import generate_page_questions, words
+from app.question_intelligence.table_questions import generate_table_questions
 
 UPLOAD_DIR = Path("data/uploads")
 INDEX_PAGE = Path(__file__).parent / "index.html"
@@ -28,15 +29,22 @@ app = FastAPI(title="Study Assistant", lifespan=lifespan)
 
 def run_job(job_id: str, pdf_path: Path, language: str) -> None:
     page_number, total, errors = 0, 0, 0
+    seen = set()
     try:
-        pages = read_pages(pdf_path)
+        pages = read_pages_with_tables(pdf_path)
         total = len(pages)
         database.update_job(job_id, "running", 0, total)
         for page_number, page_text in enumerate(pages, start=1):
             if len(page_text.strip()) >= MIN_PAGE_LENGTH:
                 try:
-                    accepted, _ = generate_page_questions(page_text, page_number, language=language)
+                    accepted = generate_table_questions(pdf_path, page_number)
+                    if not accepted:
+                        accepted, _ = generate_page_questions(page_text, page_number, language=language)
                     for question in accepted:
+                        key = (words(question.text), words(question.answer))
+                        if key in seen:
+                            continue
+                        seen.add(key)
                         database.add_question(job_id, question)
                 except OSError as error:
                     errors += 1
