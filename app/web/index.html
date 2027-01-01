@@ -256,10 +256,11 @@ ankiButton.onclick = () => {
 
 
 <script>
-const turkish = navigator.language.startsWith("tr");
-const HELP_TEXT = turkish
-  ? "Bu çalışma sorusunu anlamadım. Konuyu basitçe açıkla ve cevabın doğru olup olmadığını kontrol et."
-  : "I did not understand this study question. Explain it simply and check whether the answer is correct.";
+function helpText(text) {
+  return /[ğışİ]|\b(nedir|nelerdir|hangi|midir)\b/i.test(text)
+    ? "Bu çalışma sorusunu anlamadım. Konuyu basitçe açıkla ve cevabın doğru olup olmadığını kontrol et."
+    : "I did not understand this study question. Explain it simply, in the language of the question, and check whether the answer is correct.";
+}
 
 function googleUrl(question) {
   const words = question.text.split(/\s+/).slice(0, 32).join(" ");
@@ -267,7 +268,7 @@ function googleUrl(question) {
 }
 
 function chatgptUrl(question) {
-  const prompt = `${HELP_TEXT}\n\n${question.text}\n\n${question.answer}`.slice(0, 1500);
+  const prompt = `${helpText(question.text)}\n\n${question.text}\n\n${question.answer}`.slice(0, 1500);
   return "https://chatgpt.com/?q=" + encodeURIComponent(prompt.toWellFormed());
 }
 
