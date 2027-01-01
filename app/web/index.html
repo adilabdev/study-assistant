@@ -177,3 +177,133 @@ download.onclick = () => {
 loadHistory();
 if (location.hash) openJob(location.hash.slice(1));
 </script>
+
+
+<script>
+const tools = document.createElement("p");
+const studyButton = document.createElement("button");
+studyButton.textContent = "Study";
+const ankiButton = document.createElement("button");
+ankiButton.textContent = "Export to Anki";
+const studyBox = document.createElement("div");
+studyBox.className = "card";
+studyBox.hidden = true;
+tools.append(studyButton, ankiButton);
+list.before(tools, studyBox);
+
+function makeButton(label, action) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.onclick = action;
+  return button;
+}
+
+function setStudyMode(on) {
+  studyBox.hidden = !on;
+  list.hidden = on;
+  studyButton.textContent = on ? "Back to list" : "Study";
+}
+
+function showStudyCard(queue, total) {
+  studyBox.replaceChildren();
+  const info = document.createElement("small");
+  if (!queue.length) {
+    info.textContent = `Finished: ${total} questions.`;
+    studyBox.append(info);
+    return;
+  }
+  const [question, ...rest] = queue;
+  info.textContent = `${queue.length} left - p. ${question.page}`;
+  const title = document.createElement("p");
+  title.style.whiteSpace = "pre-wrap";
+  title.textContent = question.text;
+  const answer = document.createElement("p");
+  answer.style.whiteSpace = "pre-wrap";
+  answer.textContent = question.answer;
+  answer.hidden = true;
+  const known = makeButton("I knew it", () => showStudyCard(rest, total));
+  const again = makeButton("Again", () => showStudyCard([...rest, question], total));
+  known.hidden = again.hidden = true;
+  const reveal = makeButton("Show answer", () => {
+    answer.hidden = known.hidden = again.hidden = false;
+    reveal.hidden = true;
+  });
+  studyBox.append(info, title, answer, reveal, known, again);
+}
+
+studyButton.onclick = () => {
+  if (!studyBox.hidden) return setStudyMode(false);
+  if (!questions.length) return alert("Open a finished PDF first");
+  const queue = [...questions].sort(() => Math.random() - 0.5);
+  setStudyMode(true);
+  showStudyCard(queue, queue.length);
+};
+
+window.addEventListener("hashchange", () => setStudyMode(false));
+
+ankiButton.onclick = () => {
+  if (!questions.length) return alert("Open a finished PDF first");
+  const clean = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/\t/g, " ").replace(/\r?\n/g, "<br>");
+  const rows = questions.map(q => `${clean(q.text)}\t${clean(q.answer)}`);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob(["#separator:tab\n#html:true\n" + rows.join("\n")], { type: "text/plain" }));
+  link.download = "anki.txt";
+  link.click();
+};
+</script>
+
+
+
+<script>
+const turkish = navigator.language.startsWith("tr");
+const HELP_TEXT = turkish
+  ? "Bu çalışma sorusunu anlamadım. Konuyu basitçe açıkla ve cevabın doğru olup olmadığını kontrol et."
+  : "I did not understand this study question. Explain it simply and check whether the answer is correct.";
+
+function googleUrl(question) {
+  const words = question.text.split(/\s+/).slice(0, 32).join(" ");
+  return "https://www.google.com/search?q=" + encodeURIComponent(words);
+}
+
+function chatgptUrl(question) {
+  const prompt = `${HELP_TEXT}\n\n${question.text}\n\n${question.answer}`.slice(0, 1500);
+  return "https://chatgpt.com/?q=" + encodeURIComponent(prompt.toWellFormed());
+}
+
+function editCard(card, question) {
+  if (card.querySelector("textarea")) return;
+  const box = document.createElement("div");
+  const fields = [question.text, question.answer].map(value => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.rows = Math.min(12, value.split("\n").length + 2);
+    field.style.width = "100%";
+    return field;
+  });
+  const save = makeButton("Save", async () => {
+    const response = await fetch("/questions/" + question.id, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: fields[0].value, answer: fields[1].value })
+    });
+    if (!response.ok) return alert("Could not save (question and answer cannot be empty)");
+    Object.assign(question, await response.json());
+    card.querySelector("b").textContent = question.text;
+    card.querySelector("details > p").textContent = question.answer;
+    box.remove();
+  });
+  box.append(...fields, save, makeButton("Cancel", () => box.remove()));
+  card.append(box);
+}
+
+const plainAddCard = addCard;
+addCard = question => {
+  plainAddCard(question);
+  const card = list.lastElementChild;
+  card.append(
+    makeButton("Edit", () => editCard(card, question)),
+    makeButton("Ask Google", () => window.open(googleUrl(question), "_blank", "noopener")),
+    makeButton("Ask ChatGPT", () => window.open(chatgptUrl(question), "_blank", "noopener")));
+};
+</script>

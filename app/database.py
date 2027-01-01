@@ -92,3 +92,8 @@ def delete_job(job_id: str) -> None:
     run("DELETE FROM questions WHERE job_id = ?", (job_id,))
     run("DELETE FROM summaries WHERE job_id = ?", (job_id,))
     run("DELETE FROM jobs WHERE id = ?", (job_id,))
+    
+
+
+def update_question(question_id: int, text: str, answer: str) -> None:
+    run("UPDATE questions SET text = ?, answer = ? WHERE id = ?", (text, answer, question_id))

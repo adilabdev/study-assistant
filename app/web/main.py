@@ -13,8 +13,9 @@ from app.cli import MIN_PAGE_LENGTH
 from app.document_intelligence.tables import read_pages_with_tables
 from app.question_intelligence.course_map import build_course_map
 from app.question_intelligence.generator import SAME_LANGUAGE
-from app.question_intelligence.page_questions import generate_page_questions, words
+from app.question_intelligence.page_questions import drop_overlaps, generate_page_questions, words
 from app.question_intelligence.table_questions import generate_table_questions, looks_like_code
+from pydantic import BaseModel
 
 UPLOAD_DIR = Path("data/uploads")
 INDEX_PAGE = Path(__file__).parent / "index.html"
@@ -46,7 +47,7 @@ app = FastAPI(title="Study Assistant", lifespan=lifespan)
 
 def run_job(job_id: str, pdf_path: Path, language: str) -> None:
     page_number, total, errors = 0, 0, 0
-    seen, topics = set(), []
+    seen, topics, unread = set(), [], []
     try:
         pages = read_pages_with_tables(pdf_path)
         total = len(pages)
@@ -59,7 +60,7 @@ def run_job(job_id: str, pdf_path: Path, language: str) -> None:
                     if not accepted and not looks_like_code(page_text):
                         accepted, _ = generate_page_questions(page_text, page_number, language=language,
                                                               topics=topics)
-                    for question in accepted:
+                    for question in drop_overlaps(accepted):
                         key = (words(question.text), words(question.answer))
                         if key in seen:
                             continue
@@ -68,6 +69,8 @@ def run_job(job_id: str, pdf_path: Path, language: str) -> None:
                 except OSError as error:
                     errors += 1
                     print(f"page {page_number}: {error}")
+            else:
+                unread.append(str(page_number))
             database.update_job(job_id, "running", page_number, total)
             set_progress(job_id, "Questions", page_number, total)
         try:
@@ -77,6 +80,8 @@ def run_job(job_id: str, pdf_path: Path, language: str) -> None:
         except (OSError, RuntimeError) as error:
             print(f"course map: {error}")
         status = f"done, {errors} pages failed" if errors else "done"
+        if unread:
+            status += f", no readable text on pages {', '.join(unread)}"
     except Exception as error:
         status = "failed"
         print(error)
@@ -127,6 +132,21 @@ def delete_job(job_id: str) -> dict:
     (UPLOAD_DIR / f"{job_id}.pdf").unlink(missing_ok=True)
     PROGRESS.pop(job_id, None)
     return {"deleted": job_id}
+
+
+class QuestionEdit(BaseModel):
+    text: str
+    answer: str
+
+
+@app.put("/questions/{question_id}")
+def edit_question(question_id: int, edit: QuestionEdit) -> dict:
+    text, answer = edit.text.strip(), edit.answer.strip()
+    if not text or not answer:
+        raise HTTPException(status_code=400, detail="Question and answer cannot be empty")
+    database.update_question(question_id, text, answer)
+    return {"text": text, "answer": answer}
+
 
 
 @app.delete("/questions/{question_id}")

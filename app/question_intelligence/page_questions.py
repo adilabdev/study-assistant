@@ -106,7 +106,7 @@ def to_page_question(item: dict, page_text: str, page_number: int) -> Question:
         raise ValueError(f"answer is not on the page | Q: {text} | A: {missing}")
     if len(parts) == 1 and words(parts[0]) in words(text):
         raise ValueError(f"question gives away the answer | Q: {text}")
-    answer = "\n".join(part if words(part) in page else f"{part} (≈)" for part in parts)
+    answer = "\n".join(part if words(part) in page else f"{part} (~)" for part in parts)
     return Question(text, answer, page_number, page_text.strip())
 
 
@@ -129,6 +129,24 @@ def ask_about(page_text: str, page_number: int, model=generate,
         rejected.append(f"model reply: {reply[:800]}")
     return accepted, rejected
 
+
+MIN_OVERLAP_STEMS = 8
+
+
+def stems(text: str) -> set:
+    return {word[:5] for word in words(text.replace("(~)", "")).split()}
+
+
+def drop_overlaps(questions: list) -> list:
+    """Drop a question whose long answer is mostly inside another question's answer."""
+    kept = []
+    for question in sorted(questions, key=lambda item: -len(stems(item.answer))):
+        new = stems(question.answer)
+        if len(new) >= MIN_OVERLAP_STEMS and any(
+                len(new & stems(other.answer)) / len(new) >= 0.8 for other in kept):
+            continue
+        kept.append(question)
+    return [question for question in questions if question in kept]
 
 MAX_PIECE = 1500
 
