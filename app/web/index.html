@@ -15,6 +15,9 @@
 </form>
 <p id="history"></p>
 <p id="status"></p>
+<div id="progress"></div>
+<button id="remove-job" hidden>Delete this PDF and its questions</button>
+<p id="summary" style="white-space: pre-wrap"></p>
 <button id="download" hidden>Download</button>
 <div id="list"></div>
 
@@ -24,22 +27,56 @@ const statusLine = document.getElementById("status");
 const list = document.getElementById("list");
 const download = document.getElementById("download");
 const start = document.getElementById("start");
+const removeJob = document.getElementById("remove-job");
 let questions = [];
 let shown = new Set();
 let currentId = null;
+
+function showProgress(stages) {
+  const box = document.getElementById("progress");
+  box.replaceChildren();
+  for (const stage of stages) {
+    const line = document.createElement("p");
+    const bar = document.createElement("progress");
+    bar.max = stage.total || 1;
+    bar.value = stage.done;
+    const time = Math.floor(stage.seconds / 60) + ":" + String(stage.seconds % 60).padStart(2, "0");
+    line.append(bar, ` ${stage.stage} ${stage.done}/${stage.total} - ${time}`);
+    box.append(line);
+  }
+}
+
+removeJob.onclick = async () => {
+  if (!confirm("Delete this PDF and its questions?")) return;
+  const response = await fetch("/jobs/" + currentId, { method: "DELETE" });
+  if (!response.ok) return;
+  currentId = null;
+  location.hash = "";
+  questions = [];
+  list.replaceChildren();
+  showProgress([]);
+  statusLine.textContent = "Deleted";
+  document.getElementById("summary").textContent = "";
+  removeJob.hidden = true;
+  download.hidden = true;
+  loadHistory();
+};
 
 function addCard(question) {
   const card = document.createElement("div");
   card.className = "card";
   const title = document.createElement("b");
   title.textContent = question.text;
+  title.style.whiteSpace = "pre-wrap";
   const answer = document.createElement("details");
   const summary = document.createElement("summary");
   summary.textContent = "Answer";
   const body = document.createElement("p");
   body.textContent = question.answer;
+  body.style.whiteSpace = "pre-wrap";
   const source = document.createElement("small");
   source.textContent = "p. " + question.page + ": " + question.evidence;
+  source.style.whiteSpace = "pre-wrap";
   answer.append(summary, body, source);
   const remove = document.createElement("button");
   remove.textContent = "Delete";
@@ -49,7 +86,6 @@ function addCard(question) {
     questions = questions.filter(item => item !== question);
     card.remove();
   };
-  
   const pageView = document.createElement("details");
   const pageLabel = document.createElement("summary");
   pageLabel.textContent = "Show page " + question.page;
@@ -69,6 +105,8 @@ function openJob(id) {
   shown = new Set();
   list.replaceChildren();
   download.hidden = true;
+  removeJob.hidden = true;
+  showProgress([]);
   poll(id);
 }
 
@@ -90,6 +128,10 @@ async function poll(id) {
   statusLine.textContent = `${job.filename}: ${job.status} - page ${job.page}/${job.total}, ` +
     `${questions.length} questions`;
   download.hidden = questions.length === 0;
+  showProgress(job.progress);
+  removeJob.hidden = job.status === "running";
+  document.getElementById("summary").textContent =
+    job.summary ? "AI summary (not verified)\n" + job.summary : "";
   if (job.status === "running") {
     setTimeout(() => poll(id), 3000);
   } else {

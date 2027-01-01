@@ -66,3 +66,29 @@ def list_jobs() -> list[dict]:
 
 def mark_interrupted() -> None:
     run("UPDATE jobs SET status = 'interrupted' WHERE status = 'running'")
+    
+
+
+
+SCHEMA += """
+CREATE TABLE IF NOT EXISTS summaries (
+    job_id TEXT PRIMARY KEY REFERENCES jobs(id),
+    text TEXT NOT NULL
+);
+"""
+
+
+def save_summary(job_id: str, text: str) -> None:
+    run("INSERT OR REPLACE INTO summaries (job_id, text) VALUES (?, ?)", (job_id, text))
+
+
+def get_summary(job_id: str) -> str:
+    rows = run("SELECT text FROM summaries WHERE job_id = ?", (job_id,))
+    return rows[0]["text"] if rows else ""
+
+
+
+def delete_job(job_id: str) -> None:
+    run("DELETE FROM questions WHERE job_id = ?", (job_id,))
+    run("DELETE FROM summaries WHERE job_id = ?", (job_id,))
+    run("DELETE FROM jobs WHERE id = ?", (job_id,))
