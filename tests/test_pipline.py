@@ -85,3 +85,11 @@ def test_upload_edit_and_delete(client):
 
 def test_only_pdf_files_are_accepted(client):
     assert client.post("/jobs", files={"file": ("a.pdf", b"not a pdf")}).status_code == 400
+    
+
+
+def test_page_and_scripts_are_served(client):
+    page = client.get("/").text
+    for name in ["style.css", "app.js", "cards.js", "study.js", "export.js"]:
+        assert f"/static/{name}" in page
+        assert client.get(f"/static/{name}").status_code == 200

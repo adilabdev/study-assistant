@@ -16,6 +16,8 @@ from app.question_intelligence.generator import SAME_LANGUAGE
 from app.question_intelligence.page_questions import drop_overlaps, generate_page_questions, words
 from app.question_intelligence.table_questions import generate_table_questions, looks_like_code
 from pydantic import BaseModel
+from fastapi.staticfiles import StaticFiles
+
 
 UPLOAD_DIR = Path("data/uploads")
 INDEX_PAGE = Path(__file__).parent / "index.html"
@@ -43,7 +45,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Study Assistant", lifespan=lifespan)
-
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 def run_job(job_id: str, pdf_path: Path, language: str) -> None:
     page_number, total, errors = 0, 0, 0
