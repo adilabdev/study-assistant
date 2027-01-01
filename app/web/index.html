@@ -308,3 +308,59 @@ addCard = question => {
     makeButton("Ask ChatGPT", () => window.open(chatgptUrl(question), "_blank", "noopener")));
 };
 </script>
+
+
+<script>
+const DAY = 24 * 60 * 60 * 1000;
+const WAIT_DAYS = [1, 3, 7, 14, 30];
+const cardKey = question => question.job_id + "|" + question.text;
+
+function loadProgress() {
+  try {
+    return JSON.parse(localStorage.getItem("study-progress")) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveAnswer(question, knew) {
+  const progress = loadProgress();
+  const old = progress[cardKey(question)]?.level || 0;
+  const level = knew ? Math.min(old + 1, WAIT_DAYS.length) : 0;
+  progress[cardKey(question)] = { level, due: knew ? Date.now() + WAIT_DAYS[level - 1] * DAY : 0 };
+  try {
+    localStorage.setItem("study-progress", JSON.stringify(progress));
+  } catch {
+    alert("Progress could not be saved in this browser");
+  }
+}
+
+const plainShowStudyCard = showStudyCard;
+showStudyCard = (queue, total) => {
+  plainShowStudyCard(queue, total);
+  for (const button of studyBox.querySelectorAll("button")) {
+    const label = button.textContent;
+    if (label !== "I knew it" && label !== "Again") continue;
+    const next = button.onclick;
+    button.onclick = () => {
+      saveAnswer(queue[0], label === "I knew it");
+      next();
+    };
+  }
+};
+
+studyButton.onclick = () => {
+  if (!studyBox.hidden) return setStudyMode(false);
+  if (!questions.length) return alert("Open a finished PDF first");
+  const progress = loadProgress();
+  let queue = questions.filter(q => !(progress[cardKey(q)]?.due > Date.now()));
+  if (!queue.length) {
+    if (!confirm("Nothing to review today. Study all questions anyway?")) return;
+    queue = [...questions];
+  }
+  queue.sort(() => Math.random() - 0.5);
+  queue.sort((a, b) => (progress[cardKey(a)] ? 0 : 1) - (progress[cardKey(b)] ? 0 : 1));
+  setStudyMode(true);
+  showStudyCard(queue, queue.length);
+};
+</script>
